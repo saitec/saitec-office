@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Working with @5aitec · 2027</title>
+<style>
+  :root{
+    --paper:#f4efe6; --paper-2:#ebe4d6; --ink:#1b1a17; --ink-2:#4a463e; --mute:#8a8374;
+    --line:#1b1a17; --red:#e2463a; --red-2:#ffd9d3; --green:#2f7d4f; --blue:#2c56c9; --yellow:#f4c542;
+    --card:#fff; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#1d2e2f;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+  ::selection{background:var(--red);color:#fff}
+
+  /* ---------- boot ---------- */
+  #boot{position:fixed;inset:0;background:#000;color:#d6d6d6;font:20px/1.5 var(--mono);padding:48px 56px;z-index:50;transition:opacity .4s}
+  #boot b{color:#7cff8a}
+  #boot.gone{opacity:0;pointer-events:none}
+
+  /* ---------- desktop ---------- */
+  .desk{position:absolute;inset:0;display:flex;flex-direction:column;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(0,0,0,.18) 1px, transparent 1.4px) 0 0/6px 6px,
+      #d9d2c3;}
+  .menubar{height:44px;flex:none;display:flex;align-items:center;gap:26px;padding:0 20px;background:var(--paper);border-bottom:2px solid var(--line);font:600 17px var(--mono)}
+  .menubar .logo{display:flex;align-items:center;gap:10px;font-weight:800}
+  .menubar .logo i{display:inline-block;width:22px;height:22px;background:var(--red);border:2px solid var(--line);border-radius:50%}
+  .menubar .sp{flex:1}
+  .menubar .status{display:flex;align-items:center;gap:8px;color:var(--ink-2)}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px var(--line)}
+
+  .stage{flex:1;position:relative;padding:22px 24px 20px}
+  .win{position:absolute;inset:22px 24px 20px;display:flex;flex-direction:column;background:var(--paper);border:2px solid var(--line);box-shadow:8px 8px 0 var(--line)}
+  .titlebar{height:40px;flex:none;display:flex;align-items:center;gap:14px;padding:0 12px;border-bottom:2px solid var(--line);
+    background:repeating-linear-gradient(180deg,var(--paper) 0 3px,var(--line) 3px 4px)}
+  .titlebar .box{width:22px;height:22px;background:var(--paper);border:2px solid var(--line)}
+  .titlebar .t{margin:0 auto;padding:0 16px;background:var(--paper);font:700 17px var(--mono);letter-spacing:.02em}
+  .body{flex:1;display:flex;min-height:0}
+
+  /* sidebar */
+  nav{width:300px;flex:none;border-right:2px solid var(--line);background:var(--paper-2);display:flex;flex-direction:column;overflow:auto}
+  .me{padding:22px 20px 18px;border-bottom:2px solid var(--line)}
+  .avatar{width:68px;height:68px;border:2px solid var(--line);border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 30px var(--mono);color:#fff;box-shadow:3px 3px 0 var(--line)}
+  .me h2{margin:14px 0 2px;font:800 23px var(--sans);letter-spacing:-.01em}
+  .me p{margin:0;font:15px/1.4 var(--mono);color:var(--ink-2)}
+  nav ol{list-style:none;margin:0;padding:10px 0;counter-reset:n}
+  nav li a{display:flex;gap:12px;align-items:baseline;padding:9px 20px;color:var(--ink);text-decoration:none;font:600 17px var(--sans);border-left:6px solid transparent;cursor:pointer}
+  nav li a::before{counter-increment:n;content:counter(n,decimal-leading-zero);font:600 14px var(--mono);color:var(--mute)}
+  nav li a:hover{background:var(--paper)}
+  nav li a.on{background:var(--ink);color:var(--paper);border-left-color:var(--red)}
+  nav li a.on::before{color:var(--red-2)}
+  .navfoot{margin-top:auto;padding:16px 20px;border-top:2px solid var(--line);font:14px/1.5 var(--mono);color:var(--ink-2)}
+
+  /* content */
+  main{flex:1;overflow-y:auto;scroll-behavior:smooth;padding:0 56px 80px}
+  main::-webkit-scrollbar{width:18px}
+  main::-webkit-scrollbar-track{background:var(--paper-2);border-left:2px solid var(--line)}
+  main::-webkit-scrollbar-thumb{background:var(--ink);border:4px solid var(--paper-2)}
+
+  .hero{margin:0 -56px 8px;padding:46px 56px 40px;background:var(--red);color:#fff;border-bottom:2px solid var(--line);position:relative;overflow:hidden}
+  .hero .kick{font:700 15px var(--mono);letter-spacing:.14em;text-transform:uppercase;opacity:.9}
+  .hero h1{margin:12px 0 14px;font:900 64px/0.98 var(--sans);letter-spacing:-.03em}
+  .hero p{margin:0;max-width:640px;font:500 22px/1.4 var(--sans);color:#fff}
+  .hero .stamp{position:absolute;right:46px;top:44px;transform:rotate(8deg);border:3px solid #fff;padding:10px 14px;font:800 18px/1.15 var(--mono);text-align:center}
+
+  section{padding:42px 0 8px;border-bottom:2px dashed rgba(27,26,23,.25)}
+  section:last-child{border-bottom:0}
+  .eyebrow{font:700 14px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
+  h3{margin:8px 0 16px;font:850 38px/1.08 var(--sans);letter-spacing:-.02em}
+  p,li{font-size:20px;line-height:1.55;color:var(--ink-2)}
+  p{margin:0 0 14px}
+  strong{color:var(--ink)}
+  ul.tick{list-style:none;padding:0;margin:0 0 12px}
+  ul.tick li{position:relative;padding-left:30px;margin:0 0 6px}
+  ul.tick li::before{content:"→";position:absolute;left:0;color:var(--red);font-weight:800}
+
+  .loop{margin:18px 0 22px;padding:18px 20px;background:var(--ink);color:var(--paper);font:600 17px/1.6 var(--mono);border:2px solid var(--line);box-shadow:5px 5px 0 var(--red);overflow:auto;white-space:nowrap}
+  .loop em{font-style:normal;color:var(--yellow)}
+  .loop small{display:block;color:#bdb6a6;font-size:15px}
+
+  .grid{display:grid;gap:16px;margin:8px 0 18px}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .card{border:2px solid var(--line);background:var(--card);padding:18px 18px 14px;box-shadow:4px 4px 0 var(--line)}
+  .card .tag{display:inline-block;font:700 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border:2px solid var(--line);margin-bottom:10px}
+  .card h4{margin:0 0 6px;font:800 24px var(--sans);letter-spacing:-.01em;color:var(--ink)}
+  .card p{font-size:17px;margin:0 0 6px}
+  .card .who{font:600 14px var(--mono);color:var(--mute)}
+  .t-feed{background:var(--yellow)} .t-sloosh{background:#bfe3ff} .t-shop{background:var(--red);color:#fff}
+
+  .quote{margin:18px 0;padding:18px 22px;border-left:8px solid var(--red);background:var(--card);border-top:2px solid var(--line);border-right:2px solid var(--line);border-bottom:2px solid var(--line);font:700 24px/1.35 var(--sans);color:var(--ink)}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:10px 0 18px;border:2px solid var(--line);background:var(--card)}
+  .steps div{padding:18px;border-right:2px solid var(--line)}
+  .steps div:last-child{border-right:0}
+  .steps b{display:block;font:900 30px var(--sans);color:var(--ink)}
+  .steps span{font:600 14px var(--mono);color:var(--red);text-transform:uppercase;letter-spacing:.1em}
+  .steps p{font-size:17px;margin:6px 0 0}
+
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 16px}
+  .chip{border:2px solid var(--line);background:var(--card);padding:7px 12px;font:600 16px var(--mono);color:var(--ink)}
+
+  table{width:100%;border-collapse:collapse;margin:8px 0 18px;background:var(--card);border:2px solid var(--line)}
+  td{padding:12px 16px;border-bottom:2px solid var(--line);font-size:18px;line-height:1.45;color:var(--ink-2);vertical-align:top}
+  td:first-child{width:190px;font:700 16px var(--mono);color:var(--ink);background:var(--paper-2);border-right:2px solid var(--line)}
+  tr:last-child td{border-bottom:0}
+
+  .cta{margin:26px 0 10px;padding:28px;background:var(--ink);color:var(--paper);border:2px solid var(--line);box-shadow:6px 6px 0 var(--red)}
+  .cta h4{margin:0 0 8px;font:900 36px var(--sans);letter-spacing:-.02em;color:#fff}
+  .cta p{color:#d7d0c1}
+  .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+  .links a{color:var(--ink);background:var(--paper);border:2px solid var(--paper);padding:10px 14px;font:700 17px var(--mono);text-decoration:none}
+  .links a:hover{background:var(--red);border-color:var(--red);color:#fff}
+  .foot{margin-top:30px;font:15px var(--mono);color:var(--mute)}
+
+  /* taskbar */
+  .taskbar{height:46px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--paper);border-top:2px solid var(--line);font:600 16px var(--mono)}
+  .taskbar .btn{border:2px solid var(--line);padding:4px 12px;background:var(--card);box-shadow:2px 2px 0 var(--line)}
+  .taskbar .btn.on{background:var(--ink);color:var(--paper)}
+  .taskbar .sp{flex:1}
+  .ticker{overflow:hidden;white-space:nowrap;max-width:560px;color:var(--ink-2)}
+  .ticker span{display:inline-block;animation:tick 26s linear infinite;padding-left:100%}
+  @keyframes tick{to{transform:translateX(-100%)}}
+
+  /* night theme: set by the office FX layer */
+  body.night{--paper:#1e1d1b;--paper-2:#171614;--ink:#efe8da;--ink-2:#c9c1b1;--mute:#8d8676;--line:#efe8da;--card:#262421;--red-2:#5a2621}
+  body.night .desk{background:radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 1.4px) 0 0/6px 6px,#121211}
+  body.night .loop,body.night .cta{background:#0d0d0c}
+  body.night .links a{color:#efe8da;background:#262421;border-color:#262421}
+  body.night nav li a.on{background:var(--red);color:#fff}
+  body.night .hero{background:#b8362c}
+  body, .desk, .win, nav, .card, table, td, .titlebar, .menubar, .taskbar{transition:background-color .8s, color .8s, border-color .8s}
+</style>
+</head>
+<body>
+
+<div id="boot"></div>
+
+<div class="desk">
+  <div class="menubar">
+    <span class="logo"><i></i>5aitecOS</span>
+    <span>File</span><span>Edit</span><span>View</span><span>Help</span>
+    <span class="sp"></span>
+    <span class="status"><span class="dot"></span>Shipping 2027</span>
+    <span id="clock">--:--</span>
+  </div>
+
+  <div class="stage">
+    <div class="win">
+      <div class="titlebar"><span class="box"></span><span class="t">working-with-sai.md · 2027 edition</span><span class="box"></span></div>
+      <div class="body">
+        <nav>
+          <div class="me">
+            <div class="avatar">S</div>
+            <h2>Sai Krishna VK</h2>
+            <p>@5aitec<br/>Co-founder &amp; CEO · ShopOS<br/>Dubai · SF · Bangalore</p>
+          </div>
+          <ol id="toc">
+            <li><a data-to="hello">Hello</a></li>
+            <li><a data-to="who">Who I am</a></li>
+            <li><a data-to="building">What I'm building</a></li>
+            <li><a data-to="doors">Three doors</a></li>
+            <li><a data-to="screen">What I screen for</a></li>
+            <li><a data-to="jam">Jam → Tune → Loop</a></li>
+            <li><a data-to="principles">Principles</a></li>
+            <li><a data-to="team">Team principles</a></li>
+            <li><a data-to="how">How I work</a></li>
+            <li><a data-to="rituals">Rituals</a></li>
+            <li><a data-to="talk">How to reach me</a></li>
+            <li><a data-to="go">Let's go</a></li>
+          </ol>
+          <div class="navfoot">v2027.1 · updated Dec 2026<br/>scroll or click to read</div>
+        </nav>
+
+        <main id="main">
+          <div class="hero" id="hello">
+            <div class="kick">🚀 Working together · 2027 edition</div>
+            <h1>Working with<br/>@5aitec</h1>
+            <p>I have a feeling this is going to be a great journey. Grab a coffee ☕. This is how I think, how I work, and what we're building next.</p>
+            <div class="stamp">NEW<br/>FOR<br/>2027</div>
+          </div>
+
+          <section id="who">
+            <div class="eyebrow">👋 01 · Who I am</div>
+            <h3>Sai. Sai-Tec. 5aitec.</h3>
+            <p>In college I won more science &amp; tech quizzes than I attended classes. Hence: <strong>Sai-Tec</strong>.</p>
+            <p>Today I'm co-founder &amp; CEO of <strong>ShopOS</strong>, the agency built after AI. I own product direction, pricing, launches and partnerships.</p>
+            <ul class="tick">
+              <li>I split my time between Dubai, San Francisco, Bangalore and the greenery around Coimbatore.</li>
+              <li>I work nights. Deep work happens when the world sleeps.</li>
+              <li>I love building things. Products, companies, reels. From zero to people noticing, signing up, buying and sharing.</li>
+              <li>I carry a notebook everywhere. Writing by hand makes ideas stick.</li>
+            </ul>
+          </section>
+
+          <section id="building">
+            <div class="eyebrow">🧭 02 · What I'm building</div>
+            <h3>ShopOS is the agency built after AI.</h3>
+            <p>We listen to a brand's customers, make the work, put it out there, and <strong>get paid when the brand's needle moves</strong>. Human experts own the outcome. AI is in their hands.</p>
+            <div class="loop">
+              <em>LISTEN</em> ──▶ <em>STRATEGY</em> ──▶ <em>MAKE</em> ──▶ <em>AMPLIFY</em> ──▶ <em>LISTEN AGAIN</em> ──▶ <em>PAID</em>
+              <small>one lap = one quarter · the needle: where customers put a brand today → where it wants to be</small>
+            </div>
+            <div class="grid g3">
+              <div class="card"><span class="tag">Research</span><h4>Builds</h4><p>Sloosh, Feed and the reusable systems.</p></div>
+              <div class="card"><span class="tag">Deployment</span><h4>Owns</h4><p>Runs the brand work and owns the result.</p></div>
+              <div class="card"><span class="tag">Growth</span><h4>Scales</h4><p>Brings in the right brands and people.</p></div>
+            </div>
+            <div class="quote">Research without Deployment becomes a lab. Deployment without Research becomes an agency. The company is the loop between them.</div>
+          </section>
+
+          <section id="doors">
+            <div class="eyebrow">🚪 03 · Three doors, one company</div>
+            <h3>Pick the door that fits the brand.</h3>
+            <div class="grid g3">
+              <div class="card"><span class="tag t-feed">Feed</span><h4>Ideas, daily</h4><p>An unlimited feed of ideas for your brand, every day. Approve, improve with AI, or jam with the team.</p><div class="who">small brands · practical</div></div>
+              <div class="card"><span class="tag t-sloosh">Sloosh 👀</span><h4>Workflows</h4><p>Turns your imagination into AI workflows you'll love. Pick a Space, add an input, run it.</p><div class="who">mid-market · playful · sloosh.ai</div></div>
+              <div class="card"><span class="tag t-shop">ShopOS</span><h4>The team</h4><p>Eight services, one owner of the number: creative, catalog, ads, GEO, storefront, ad films, influencers, listening.</p><div class="who">large brands · shopos.ai</div></div>
+            </div>
+            <div class="quote">Brand Memory sits under all three. Agencies get worse after month six. ShopOS gets better.</div>
+          </section>
+
+          <section id="screen">
+            <div class="eyebrow">🎯 04 · What I screen for</div>
+            <h3>Giving a shit. Still.</h3>
+            <p>You care about your craft. You care about the result reaching a real customer. Everything else can be learned. In 2027 that includes learning to build with AI.</p>
+            <div class="chips">
+              <span class="chip">Role craft &amp; judgment</span>
+              <span class="chip">AI learning &amp; use</span>
+              <span class="chip">Systems thinking</span>
+              <span class="chip">Ownership</span>
+              <span class="chip">Communication</span>
+              <span class="chip">Learning from feedback</span>
+            </div>
+            <p>Bring your craft: editor, designer, marketer, engineer, account owner. Leave behind a workflow, a creative rule or an eval someone else can use. Your judgement becomes part of how the team works.</p>
+          </section>
+
+          <section id="jam">
+            <div class="eyebrow">🎛️ 05 · How we get to know each other</div>
+            <h3>No CVs. Real work.</h3>
+            <div class="steps">
+              <div><span>Step 1</span><b>Jam</b><p>We meet and talk. Start with a piece of work and a few lines on what you owned.</p></div>
+              <div><span>Step 2</span><b>Tune</b><p>A paid trial on real work. 5 or 10 days, a buddy, an honest midpoint check.</p></div>
+              <div><span>Step 3</span><b>Loop</b><p>You're in the loop. Decision within two working days, from both sides.</p></div>
+            </div>
+            <div class="quote">You tune us. We tune you. Nobody hears a no at the end that they didn't hear as a concern at the midpoint.</div>
+          </section>
+
+          <section id="principles">
+            <div class="eyebrow">💡 06 · Principles that drive me</div>
+            <h3>Speed wins.</h3>
+            <ul class="tick">
+              <li>Budget makes people lazy. Constraints force creativity.</li>
+              <li>Design isn't decoration. It's core to the experience.</li>
+              <li>Speed wins. We ship more, learn faster, and outrun everyone.</li>
+              <li>99% won't do it until they see someone else has. Go first.</li>
+              <li>Perception is reality. No empty seats.</li>
+              <li>Sell through words. If you can't explain it simply, you don't understand it.</li>
+              <li>Stories bridge dissatisfaction now → vision → belief.</li>
+              <li>Products are for people. Understand psychology and influence.</li>
+              <li>We never ask a model what a brand's customers feel. We ask the customers.</li>
+            </ul>
+          </section>
+
+          <section id="team">
+            <div class="eyebrow">🤝 07 · Team principles</div>
+            <h3>Serious work, not seriously.</h3>
+            <div class="grid g2">
+              <div class="card"><h4>Own it</h4><p>Every goal needs a metric and a date. Take big projects and make them visible. Tell me what you need.</p></div>
+              <div class="card"><h4>Share daily</h4><p>Screenshots, cards, decks, reels, live pages. Show the version you threw away too.</p></div>
+              <div class="card"><h4>Obsess over customers</h4><p>Have at least one person in every room who does. Usually it should be you.</p></div>
+              <div class="card"><h4>Be the connector</h4><p>Pull people across Research, Deployment and Growth. No gossip. No grumbling.</p></div>
+            </div>
+            <p><strong>The A-team:</strong> high work ethic, no settling, high ownership, always hungry, candid but humble, problem solvers, full selves, culture builders who pay it forward.</p>
+          </section>
+
+          <section id="how">
+            <div class="eyebrow">🎨 08 · How I work</div>
+            <h3>Short cycles. Live pages over long docs.</h3>
+            <ul class="tick">
+              <li>Always writing and organizing. Text and audio notes welcome.</li>
+              <li>I build with AI agents every day and vibe code a lot (a lot). A ¾-built prototype beats a perfect plan.</li>
+              <li>I share a lot. That doesn't mean do it all. Use judgment.</li>
+              <li>Weeks → days. I prefer short cycles and loop-closing updates: snippets, videos, quick notes.</li>
+              <li>I coach more early, then ease off. Goal: make you 10x.</li>
+              <li>The risk of insult is the price of clarity. Give it to me straight.</li>
+              <li>Bring 1–3 options. I can decide fast. Make calls without me; loop me on the big ones.</li>
+            </ul>
+          </section>
+
+          <section id="rituals">
+            <div class="eyebrow">📅 09 · Operating rhythm</div>
+            <h3>The week, the lap, the year.</h3>
+            <table>
+              <tr><td>Monday</td><td>Weekly Business Review: pipeline and revenue. Week kickoff with the team.</td></tr>
+              <tr><td>Every day</td><td>Product Board cards, stack ranked. Do the most important thing first. Ship something small.</td></tr>
+              <tr><td>Friday</td><td>Show what you shipped this week.</td></tr>
+              <tr><td>Every lap</td><td>One quarter. Top 3–5 goals with time and support. Stop / Start / Continue.</td></tr>
+              <tr><td>Always</td><td>Decisions go in the Decision Log. Engineering in Linear. If it isn't written, it didn't happen.</td></tr>
+            </table>
+          </section>
+
+          <section id="talk">
+            <div class="eyebrow">💬 10 · How to reach me</div>
+            <h3>More communication is better.</h3>
+            <table>
+              <tr><td>1:1s</td><td>For things better said out loud. Walking 1:1s welcome. Keep a joint agenda.</td></tr>
+              <tr><td>Email</td><td>For long, thoughtful stuff. I read fast. If I owe you a reply, bump me. "FYI" in the subject = no reply needed.</td></tr>
+              <tr><td>Chat / ping</td><td>Urgent or short? Ping anytime. If it ever feels like micromanagement, say so.</td></tr>
+              <tr><td>Feedback</td><td>Timely, both ways. In the moment, plus every lap. Surface superstars and blockers early.</td></tr>
+            </table>
+          </section>
+
+          <section id="go">
+            <div class="eyebrow">🚀 11 · Let's go</div>
+            <h3>Onto new quests for 2027.</h3>
+            <div class="cta">
+              <h4>Come jam with us.</h4>
+              <p>Send something you made and what you want to build next. Brands: drop your store link and we'll show you where your customers put you today.</p>
+              <div class="links">
+                <a href="https://shopos.ai" target="_blank" rel="noopener">shopos.ai ↗</a>
+                <a href="https://sloosh.ai" target="_blank" rel="noopener">sloosh.ai ↗</a>
+                <a href="mailto:careers@shopos.ai">careers@shopos.ai</a>
+                <a href="https://www.linkedin.com/in/5aitec" target="_blank" rel="noopener">LinkedIn ↗</a>
+                <a href="https://x.com/5aitec" target="_blank" rel="noopener">@5aitec ↗</a>
+              </div>
+            </div>
+            <p class="foot">© 2027 Sai Krishna VK · 5aitecOS v2027.1 · made at night</p>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <span class="btn">⏻ Start</span>
+    <span class="btn on">working-with-sai.md</span>
+    <span class="sp"></span>
+    <span class="ticker"><span>Now: ShopOS · the agency built after AI — Feed, Sloosh &amp; ShopOS under one Brand Memory — hiring through Jam → Tune → Loop — see you in 2027 ✦</span></span>
+  </div>
+</div>
+
+<script>
+  // Boot sequence
+  (function(){
+    var lines = [
+      '5aitecOS BIOS v2027.1',
+      'Checking coffee ............ <b>OK</b>',
+      'Mounting Brand Memory ...... <b>OK</b>',
+      'Loading Feed, Sloosh, ShopOS <b>OK</b>',
+      'Night mode ................. <b>ENABLED</b>',
+      '',
+      'Welcome, friend.'
+    ];
+    var boot = document.getElementById('boot'), i = 0;
+    (function next(){
+      if (i < lines.length) { boot.innerHTML += lines[i++] + '<br>'; setTimeout(next, 160); }
+      else setTimeout(function(){ boot.classList.add('gone'); }, 450);
+    })();
+  })();
+
+  // Clock
+  function tick(){ var d=new Date(); document.getElementById('clock').textContent =
+    d.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+  tick(); setInterval(tick, 10000);
+
+  // Sidebar navigation + scroll spy
+  var main = document.getElementById('main');
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a'));
+  links.forEach(function(a){ a.addEventListener('click', function(){
+    var el = document.getElementById(a.dataset.to); main.scrollTo({top: el.offsetTop - (a.dataset.to==='hello'?0:8), behavior:'smooth'});
+  });});
+  function spy(){
+    var y = main.scrollTop + 120, cur = links[0];
+    links.forEach(function(a){ var el=document.getElementById(a.dataset.to); if (el.offsetTop <= y) cur = a; });
+    if (main.scrollTop + main.clientHeight >= main.scrollHeight - 4) cur = links[links.length-1];
+    links.forEach(function(a){ a.classList.toggle('on', a===cur); });
+  }
+  main.addEventListener('scroll', spy); spy();
+
+
+  // Night theme from the 3D office
+  window.addEventListener('message', function(e){
+    if (e.source !== window.parent || !e.data || e.data.type !== '5aitec-theme') return;
+    document.body.classList.toggle('night', e.data.theme === 'night');
+  });
+
+  // Forward input to the 3D office (parent) so the camera and sounds react,
+  // the same contract the original monitor OS used.
+  if (window.parent !== window) {
+    var post = function(msg){ try { window.parent.postMessage(msg, '*'); } catch(e){} };
+    document.addEventListener('mousemove', function(e){ post({type:'mousemove', clientX:e.clientX, clientY:e.clientY}); });
+    document.addEventListener('mousedown', function(){ post({type:'mousedown'}); });
+    document.addEventListener('mouseup',   function(){ post({type:'mouseup'}); });
+    document.addEventListener('keydown',   function(e){ post({type:'keydown', key:e.key}); });
+    document.addEventListener('keyup',     function(e){ post({type:'keyup', key:e.key}); });
+  }
+</script>
+</body>
+</html>
