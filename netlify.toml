@@ -1,0 +1,11 @@
+# Deploys the prebuilt 2027 bundle without needing Node.
+# dist/ = static/ (models, textures, audio, the monitor page in static/os) + prebuilt/ (bundle, html, css, media).
+# Once `npm run build` is verified, switch to: command = "npm ci && npm run build", publish = "public".
+[build]
+  command = "rm -rf dist && mkdir dist && cp -R static/. dist/ && cp -R prebuilt/. dist/"
+  publish = "dist"
+
+[[headers]]
+  for = "/bundle.2027.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
