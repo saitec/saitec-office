@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Deep dive · Saitec Office</title>
+<meta name="description" content="How the 3D office gets its light: CSS3D hole punching, a postMessage relay, and a one-pass atmosphere shader." />
+<meta property="og:image" content="https://saitec.github.io/saitec-office/media/og.jpg" />
+<link rel="icon" href="media/favicon.ico" />
+<style>
+:root{--canvas:#f6f5f4;--strong:#262628;--text:#5f5f63;--faint:#a3a3a6;--line:rgba(0,0,0,.08);--accent:#e2574c;--well:#efeeec;
+  --font:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"SF Mono","SFMono-Regular",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--canvas);color:var(--strong);font:17px/1.65 var(--font);-webkit-font-smoothing:antialiased}
+.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:20px;padding:0 max(20px,5vw);
+  background:color-mix(in srgb,var(--canvas) 80%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top a{text-decoration:none;color:var(--text);font-size:14px}
+.top .mark{color:var(--strong);font-weight:600;font-size:15px}
+.top .mark span{color:var(--faint);font-weight:500;font-size:13px;margin-left:6px}
+.top nav{margin-left:auto;display:flex;gap:20px;align-items:center}
+.btn{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:999px;background:#111;color:#fff !important;font-weight:500;font-size:13px}
+.wrap{display:grid;grid-template-columns:220px minmax(0,760px);gap:56px;justify-content:center;padding:48px max(20px,5vw) 120px}
+aside{position:sticky;top:88px;align-self:start;display:grid;gap:2px;font-size:13.5px}
+aside a{color:var(--text);text-decoration:none;padding:5px 10px;border-radius:6px;line-height:1.35}
+aside a:hover{background:var(--well);color:var(--strong)}
+main h1{font-weight:300;font-size:clamp(38px,5vw,58px);line-height:1.05;letter-spacing:-.035em;margin:0 0 18px}
+main h2{font-weight:500;font-size:28px;letter-spacing:-.02em;margin:72px 0 14px;padding-top:28px;border-top:1px solid var(--line)}
+main h3{font-weight:600;font-size:19px;margin:40px 0 8px}
+main p,main li{color:var(--text)}
+main strong{color:var(--strong)}
+main a{color:var(--strong);text-decoration-color:rgba(226,87,76,.5);text-underline-offset:3px}
+blockquote{margin:0 0 28px;font-size:21px;line-height:1.45;color:var(--strong);font-weight:300;letter-spacing:-.01em}
+code{font:13.5px/1 var(--mono);background:var(--well);padding:2px 5px;border-radius:5px;color:#3a3a3d}
+pre{margin:22px 0;padding:18px 20px;border-radius:12px;background:#151517;color:#d6d6da;overflow-x:auto;font:13px/1.6 var(--mono);box-shadow:0 0 0 1px rgba(0,0,0,.06),0 18px 40px -22px rgba(0,0,0,.5)}
+pre code{background:none;padding:0;color:inherit;font:inherit}
+pre.art{background:#fff;color:#3a3a3d;box-shadow:0 0 0 1px var(--line)}
+pre.art:first-of-type{color:var(--accent);font-size:9.5px;line-height:1.15;text-align:center}
+figure{margin:26px 0;}
+figure img{width:100%;border-radius:12px;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 24px 50px -24px rgba(50,50,93,.35)}
+figcaption{font-size:13px;color:var(--faint);margin-top:10px}
+.tbl{overflow-x:auto;margin:22px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--strong);padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);color:var(--text);vertical-align:top}
+table.gallery td{padding:4px;border:0} table.gallery th{border:0;padding:4px}
+table.gallery img{width:100%;border-radius:8px;display:block}
+hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+ul{padding-left:20px} li{margin:6px 0}
+.foot{text-align:center;color:var(--faint);font-size:13px;padding:0 0 60px}
+@media (max-width:980px){.wrap{grid-template-columns:1fr} aside{display:none} .top nav a:not(.btn){display:none}}
+</style>
+</head>
+<body>
+<header class="top"><a class="mark" href="./">Saitec Office<span>2027</span></a>
+<nav><a href="./">Showcase</a><a href="https://github.com/saitec/saitec-office">GitHub</a><a class="btn" href="office/">Walk in</a></nav></header>
+<div class="wrap"><aside><a href="#1-the-stack-from-the-glass-back">1 · The stack, from the glass back</a><a href="#2-making-a-hole-in-the-canvas">2 · Making a hole in the canvas</a><a href="#3-one-cursor-two-worlds">3 · One cursor, two worlds</a><a href="#4-5aitecos-the-page-on-the-monitor">4 · 5aitecOS, the page on the monitor</a><a href="#5-the-atmosphere-layer-without-touching-the-bundle">5 · The atmosphere layer, without touching the bundle</a><a href="#6-three-lights">6 · Three lights</a><a href="#7-three-looks">7 · Three looks</a><a href="#8-shipping-without-a-build-step">8 · Shipping without a build step</a><a href="#9-how-the-stills-and-gifs-were-made">9 · How the stills and GIFs were made</a><a href="#10-things-that-broke-along-the-way">10 · Things that broke along the way</a><a href="#11-repo-map">11 · Repo map</a><a href="#12-credits">12 · Credits</a></aside><main>
+<h1 id="deep-dive-how-the-office-gets-its-light">Deep dive: how the office gets its light</h1>
+<blockquote>A baked 3D office, a real web page on a CRT, and 333 lines of JavaScript that paint day, golden hour and night on top of it, without rebuilding the 3D code.</blockquote>
+<pre class="art"><code>   ███████╗ █████╗ ██╗████████╗███████╗ ██████╗     ██████╗ ███████╗███████╗██╗ ██████╗███████╗
+   ██╔════╝██╔══██╗██║╚══██╔══╝██╔════╝██╔════╝    ██╔═══██╗██╔════╝██╔════╝██║██╔════╝██╔════╝
+   ███████╗███████║██║   ██║   █████╗  ██║         ██║   ██║█████╗  █████╗  ██║██║     █████╗
+   ╚════██║██╔══██║██║   ██║   ██╔══╝  ██║         ██║   ██║██╔══╝  ██╔══╝  ██║██║     ██╔══╝
+   ███████║██║  ██║██║   ██║   ███████╗╚██████╗    ╚██████╔╝██║     ██║     ██║╚██████╗███████╗
+   ╚══════╝╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════╝ ╚═════╝     ╚═════╝ ╚═╝     ╚═╝     ╚═╝ ╚═════╝╚══════╝
+                                   working with @5aitec · 2027 edition</code></pre>
+<p><strong>TL;DR</strong></p>
+<ul><li>The office is Henry Heffernan's open-source portfolio scene: three.js with baked lighting, plus a CSS3D layer that floats a real <code>&lt;iframe&gt;</code> on the monitor glass.</li><li>The iframe now shows <strong>5aitecOS</strong>, a hand-written page called <code>working-with-sai.md</code>.</li><li>A new <strong>atmosphere layer</strong> (<code>static/fx/fx.js</code>) loads before the bundle and quietly asks the scene for a readable canvas. Every frame it redraws that canvas through one fragment shader: three lights × three looks, all blended by weights that ease over about a second.</li><li>No Node was available, so the deployed bundle was patched in place (11 strings). Hosting is two folder copies, on Netlify and GitHub Pages.</li></ul>
+<hr />
+<h2 id="1-the-stack-from-the-glass-back">1 · The stack, from the glass back</h2>
+<figure><img src="media/desk-golden.jpg" alt="The office at golden hour, from the desk" loading="lazy" /><figcaption>The office at golden hour, from the desk</figcaption></figure>
+<p>The page is four layers stacked in one viewport. From front to back:</p>
+<pre class="art"><code>  ┌──────────────────────────────────────────────────────────────┐
+  │ #ui            React: loading BIOS, name tag, mute, free-cam │  ← pointer events
+  ├──────────────────────────────────────────────────────────────┤
+  │ #overlay       CSS3D clone of the screen, mix-blend soft-light│  ← glass smudges, reflections
+  ├──────────────────────────────────────────────────────────────┤
+  │ #webgl                                                        │
+  │   ├─ scene canvas   three.js, alpha:true, clear (0,0,0,0)    │  ← hidden once fx runs
+  │   └─ #fx-canvas     the atmosphere shader&#x27;s output           │  ← what you actually see
+  ├──────────────────────────────────────────────────────────────┤
+  │ #css           CSS3DRenderer → &lt;iframe src=&quot;os/index.html&quot;&gt;  │  ← the real web page
+  └──────────────────────────────────────────────────────────────┘</code></pre>
+<p>Two renderers share one camera. <code>WebGLRenderer</code> draws the room; <code>CSS3DRenderer</code> applies the same camera matrix to a DOM element with <code>matrix3d()</code> transforms, so an ordinary iframe lands in perspective on the monitor. They sit in the same projection, so they line up to the pixel at any camera angle.</p>
+<h2 id="2-making-a-hole-in-the-canvas">2 · Making a hole in the canvas</h2>
+<p>The CSS layer sits <em>behind</em> the WebGL canvas. To make it visible, the scene draws an invisible plane in exactly the iframe's position, and that plane writes transparent pixels:</p>
+<pre data-lang="ts"><code>const material = new THREE.MeshLambertMaterial();
+material.opacity = 0;
+material.transparent = true;
+material.blending = THREE.NoBlending;   // overwrite, don&#x27;t blend: alpha 0 lands in the buffer</code></pre>
+<p><code>NoBlending</code> is the trick. A normal transparent material blends with whatever is behind it, so it vanishes. With blending off, the plane <em>replaces</em> the pixels behind it with <code>(0, 0, 0, 0)</code>, and the plane still takes part in the depth test. Anything in front of the screen, such as the CRT bezel, still covers the iframe. The result is a monitor-shaped hole you can see the DOM through.</p>
+<pre class="art"><code>         camera
+           ●
+            ╲            WebGL (alpha:true)                 CSS3D
+             ╲     ┌───────────────────────────┐      ┌───────────────┐
+              ╲    │   bezel   ░░░░░░░░░  bezel│      │               │
+               ╲   │           ░ hole  ░       │ ───▶ │  &lt;iframe&gt;     │
+                ╲  │           ░ α = 0 ░       │      │  1248 × 992   │
+                 ╲ │           ░░░░░░░░░       │      │               │
+                   └───────────────────────────┘      └───────────────┘
+                     NoBlending plane writes 0         seen through the hole</code></pre>
+<p>The screen is <code>1280 × 1024</code> CSS pixels with 32 px of padding, so the iframe is <strong>1248 × 992</strong>, tilted <code>−3°</code> on X to match the CRT glass. 5aitecOS is designed for exactly that box.</p>
+<figure><img src="media/monitor-day.jpg" alt="The CRT up close, showing working-with-sai.md through the hole" loading="lazy" /><figcaption>The CRT up close, showing working-with-sai.md through the hole</figcaption></figure>
+<p>That alpha hole turns out to be the most useful pixel data in the whole project. Section 6 reuses it to work out where the light comes from at night.</p>
+<h2 id="3-one-cursor-two-worlds">3 · One cursor, two worlds</h2>
+<figure><img src="media/zoom.gif" alt="Hovering the screen: the camera leans in from the room to the monitor" loading="lazy" /><figcaption>Hovering the screen: the camera leans in from the room to the monitor</figcaption></figure>
+<p>An iframe swallows its own mouse events. If the pointer enters the screen, the parent page stops getting <code>mousemove</code>, so the camera wouldn't know you're there. The page inside the monitor forwards everything up:</p>
+<pre data-lang="js"><code>// inside os/index.html
+var post = function (msg) { try { window.parent.postMessage(msg, &#x27;*&#x27;); } catch (e) {} };
+document.addEventListener(&#x27;mousemove&#x27;, function (e) { post({ type: &#x27;mousemove&#x27;, clientX: e.clientX, clientY: e.clientY }); });
+document.addEventListener(&#x27;mousedown&#x27;, function ()  { post({ type: &#x27;mousedown&#x27; }); });
+document.addEventListener(&#x27;keydown&#x27;,   function (e) { post({ type: &#x27;keydown&#x27;, key: e.key }); });
+// …mouseup and keyup the same way</code></pre>
+<p>The parent turns each message back into a real DOM event. Mouse positions have to be rescaled, because the iframe's 1248 px are drawn at whatever size the perspective makes them:</p>
+<pre class="art"><code> clientX_parent = round( x_iframe · (rect.width  / 1248) + rect.left )
+ clientY_parent = round( y_iframe · (rect.height /  992) + rect.top  )</code></pre>
+<p>The re-dispatched event carries <code>inComputer = true</code>, so the rest of the app knows it came from the screen. Clicks drive a small camera state machine:</p>
+<pre class="art"><code>                 click anywhere                  hover the screen
+     ┌────────┐ ───────────────▶ ┌────────┐ ─────────────────────▶ ┌─────────┐
+     │  IDLE  │                  │  DESK  │                        │ MONITOR │
+     │ orbit  │ ◀─────────────── │  look  │ ◀───────────────────── │ lean in │
+     └────────┘   click again    └────────┘     pointer leaves     └─────────┘
+
+  keyframe     position (x, y, z)          focal point
+  IDLE         (−20000, 12000, 20000)      (0, −1000, 0)
+  DESK         (0, 1800, 5500)             (0, 500, 0)
+  MONITOR      (0, 950, 2000)              (0, 950, 0)
+  every move   1000 ms, TWEEN Quintic.InOut</code></pre>
+<p>Any element with <code>id=&quot;prevent-click&quot;</code> opts out of the click toggle. The atmosphere panel uses it, and it also stops <code>mousedown</code>, <code>click</code> and <code>wheel</code> from propagating, so changing the light never moves the camera.</p>
+<h2 id="4-5aitecos-the-page-on-the-monitor">4 · 5aitecOS, the page on the monitor</h2>
+<p><code>static/os/index.html</code> is a single self-contained file, about 25 KB. It boots like an old machine: BIOS lines, then a menubar, a window titled <code>working-with-sai.md · 2027 edition</code>, a sidebar contents list of twelve sections, and a taskbar ticker. Scroll-spy highlights the section you're reading.</p>
+<p>It's built for the 1248 × 992 box and nothing else: no responsive breakpoints, because it only ever renders at one size.</p>
+<p>It also listens for one message from the parent:</p>
+<pre data-lang="js"><code>window.addEventListener(&#x27;message&#x27;, function (e) {
+  // only the office around us may change the theme
+  if (e.source !== window.parent || !e.data || e.data.type !== &#x27;5aitec-theme&#x27;) return;
+  document.body.classList.toggle(&#x27;night&#x27;, e.data.theme === &#x27;night&#x27;);
+});</code></pre>
+<p>At night the atmosphere layer posts <code>{ type: &#x27;5aitec-theme&#x27;, theme: &#x27;night&#x27; }</code> and the page switches to a dark theme. It re-posts once a second, because the iframe can load <em>after</em> the first message and would otherwise miss it. That was a real bug.</p>
+<h2 id="5-the-atmosphere-layer-without-touching-the-bundle">5 · The atmosphere layer, without touching the bundle</h2>
+<p>The 3D scene uses <strong>baked lighting</strong>: light and shadow are painted into the textures (<code>baked_computer.jpg</code>, <code>baked_decor.jpg</code>, <code>baked_environment.jpg</code>). There are no lights to move, so "make it golden hour" can't be a lighting change. It has to be a grade applied to the finished image, like a colorist working on film.</p>
+<p>To grade the image you need to read it. WebGL normally clears the drawing buffer after compositing, so reading the canvas a frame later gives you nothing. The fix is one flag, <code>preserveDrawingBuffer: true</code>, which only works if it's set <em>when the context is created</em>, and that happens deep inside the bundle. So <code>fx.js</code> loads first and changes the prototype:</p>
+<pre data-lang="js"><code>var orig = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+  if ((type === &#x27;webgl&#x27; || type === &#x27;webgl2&#x27;) &amp;&amp; attrs &amp;&amp; attrs.alpha === true &amp;&amp; !this.__fxSrc) {
+    attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
+    this.__fxSrc = true;
+  }
+  return orig.call(this, type, attrs);
+};</code></pre>
+<p>It only touches the first <code>alpha: true</code> WebGL context, which is the scene renderer. Then, every frame:</p>
+<pre class="art"><code>  scene canvas ──texImage2D──▶ texture ──fragment shader──▶ #fx-canvas
+  (hidden)      UNPACK_PREMULTIPLY_ALPHA = true              (visible, same size,
+                UNPACK_FLIP_Y = true                          one triangle, one draw)</code></pre>
+<p>A few details that matter:</p>
+<ul><li><strong>One triangle, not two.</strong> A single oversized triangle <code>(-1,-1) (3,-1) (-1,3)</code> covers the screen with no diagonal seam and one fewer vertex.</li><li><strong>Premultiplied in, straight inside, premultiplied out.</strong> The shader divides by alpha to grade true colors, then multiplies back. Otherwise the antialiased edges of the monitor hole would darken.</li><li><strong>The hole stays a hole.</strong> <code>if (src.a &lt;= 0.001) { gl_FragColor = vec4(0.0); return; }</code> means the iframe is never filtered, so the page on the monitor stays sharp and readable in every mode.</li><li><strong>Fail open.</strong> If WebGL or the shader fails, the extra canvas is removed and the original scene is left as it was.</li></ul>
+<h2 id="6-three-lights">6 · Three lights</h2>
+<figure><img src="media/light.gif" alt="The atmosphere panel switching day → golden → night" loading="lazy" /><figcaption>The atmosphere panel switching day → golden → night</figcaption></figure>
+<p>All three lights are computed for every pixel and mixed by a weight vector <code>uLight = (day, golden, night)</code>:</p>
+<pre data-lang="glsl"><code>col = day * uLight.x + golden * uLight.y + night * uLight.z;</code></pre>
+<p>Switching modes eases the weights in JavaScript:</p>
+<pre class="art"><code>  k = 1 − e^(−2.6 · dt)        → 63 % of the way in 0.38 s, 90 % in 0.89 s, frame-rate independent</code></pre>
+<p><strong>Day</strong> is nearly neutral: saturation × 1.04, slightly cooler shadows and warmer highlights.</p>
+<p><strong>Golden</strong> warms the image (<code>× (1.07, 0.975, 0.86)</code>, saturation × 1.1) and adds a low window light from the upper left, falling off with distance:</p>
+<pre data-lang="glsl"><code>float win = pow(clamp(1.0 - distance(uv*vec2(aspect,1.0), vec2(-0.15, 0.95)) / (1.35*max(aspect,1.0)), 0.0, 1.0), 1.6);
+golden += vec3(1.0, 0.62, 0.32) * win * 0.16;</code></pre>
+<p><strong>Night</strong> drops exposure to 27 %, pulls saturation to 0.62 and tints blue <code>(0.55, 0.66, 1.0)</code>. A faint moon light comes from the upper right. The interesting part is the lamp.</p>
+<figure><img src="media/desk-night.jpg" alt="Night: the room goes blue and the desk is lit by the screen" loading="lazy" /><figcaption>Night: the room goes blue and the desk is lit by the screen</figcaption></figure>
+<h3 id="the-screen-is-the-lamp">The screen is the lamp</h3>
+<p>At night the brightest thing in the room is the monitor, so the desk should be lit by it. The shader doesn't know where the monitor is, but it can sample the alpha hole from section 2. If many of a pixel's neighbors are transparent, that pixel is close to the screen.</p>
+<p>Each pixel takes <strong>16 samples</strong> along a golden-angle spiral, with radii from 30 to 480 px, and counts how much hole it finds. Nearer samples count more:</p>
+<pre class="art"><code>                      ·  13
+             10 ·                 · 5
+                        · 2
+          ·  7     ·  ●  ·  4        · 15       ● pixel being shaded
+                   1    ·  0                    · sample k:  angle = k · 137.5° + jitter
+            12 ·      9 ·       · 8                         radius = mix(30, 480, ((k + j) / 16)^1.6)
+                    · 6                                     weight = mix(1.6, 0.45, r)
+                              · 11
+                  14 ·              · 3</code></pre>
+<pre data-lang="glsl"><code>for (int k = 0; k &lt; 16; k++) {
+  float a  = float(k) * 2.39996 + j0;                    // golden angle, rotated per pixel
+  float r  = pow((float(k) + j1) / 16.0, 1.6);
+  float rr = mix(30.0, 480.0, r);
+  glow += (1.0 - texture2D(uTex, uv + vec2(cos(a), sin(a)) * rr * uDpr * px).a) * mix(1.6, 0.45, r);
+}</code></pre>
+<p>The first version used fixed rings of taps and drew blocky "ghost" rectangles of the monitor across the desk. Every pixel was sampling the same offsets, so the hole's straight edges repeated as copies. Rotating the spiral by a per-pixel hash (<code>j0</code>) and nudging the radii (<code>j1</code>) turns those copies into fine noise, and the noise reads as soft light. It's the same idea as jittered shadow sampling, applied to a screen glow.</p>
+<h3 id="following-the-clock">Following the clock</h3>
+<p><code>auto</code> reads the visitor's local time and blends with smoothstep edges, so 16:00 isn't a hard cut:</p>
+<pre class="art"><code> 00:00        06:00  07:30                                   16:00      19:00              24:00
+   ├─────night───┼golden┼─────────────────day─────────────────┼──golden───┼──────night──────┤
+                 ╰ ±0.4h╯                                      ╰─ ±0.5h edges ─╯</code></pre>
+<h2 id="7-three-looks">7 · Three looks</h2>
+<figure><img src="media/looks.gif" alt="The same desk in clean, watercolor and film" loading="lazy" /><figcaption>The same desk in clean, watercolor and film</figcaption></figure>
+<div class="tbl"><table class="gallery"><thead><tr><th>Clean</th><th>Watercolor</th><th>Film</th></tr></thead><tbody><tr><td><img src="media/desk-day.jpg" alt="Clean" loading="lazy" /></td><td><img src="media/desk-day-watercolor.jpg" alt="Watercolor" loading="lazy" /></td><td><img src="media/desk-day-film.jpg" alt="Film" loading="lazy" /></td></tr></tbody></table></div>
+<p>The looks stack on top of the light, with their own weights <code>uLook = (clean, watercolor, film)</code>. Each branch is skipped when its weight is near zero, so <code>clean</code> costs almost nothing.</p>
+<h3 id="watercolor-a-7-7-kuwahara-filter">Watercolor: a 7 × 7 Kuwahara filter</h3>
+<p>The Susurrus watercolor trick: for each pixel, look at four overlapping 4 × 4 squares around it, work out the mean and variance of each, and take the mean of the <strong>calmest</strong> one.</p>
+<pre class="art"><code>   x x x x · · ·        NW = rows −3..0, cols −3..0
+   x x x x · · ·        NE = rows −3..0, cols  0..3
+   x x x x · · ·        SW = rows  0..3, cols −3..0
+   x x x ● o o o        SE = rows  0..3, cols  0..3
+   · · · o o o o
+   · · · o o o o        49 taps, 4 means, 4 variances
+   · · · o o o o        pick the region with the lowest σ²</code></pre>
+<p>Flat areas average into flat washes. At an edge, the calm region is always on <em>one</em> side of it, so the edge stays crisp instead of blurring. That's what makes it look painted rather than smudged. On top of that:</p>
+<ul><li><strong>Wobble.</strong> The lookup position is nudged by two fbm noise fields, about 2 px, so lines look hand-drawn.</li><li><strong>Pigment pooling.</strong> The luminance difference to four neighbors 2 px away darkens edges by up to 22 %.</li><li><strong>Paper.</strong> Low-frequency fbm and fine noise modulate brightness between 0.955 and 1.02.</li><li><strong>Granulation.</strong> Darker washes get extra grain, as pigment settles in the paper's tooth.</li><li><strong>A touch of paper white,</strong> 4.5 %, mixed into everything.</li></ul>
+<h3 id="film">Film</h3>
+<ul><li><strong>Chromatic aberration:</strong> red and blue sampled 0.22 % apart, scaled by distance from center.</li><li><strong>Halation:</strong> 8 taps on a 7 px ring find anything brighter than 0.72 and add it back warm <code>(1.0, 0.5, 0.32)</code>, the red glow film gets around highlights.</li><li><strong>Grain</strong> weighted to the midtones, re-seeded every frame.</li></ul>
+<p>Last come a vignette (weakest in day, strongest at night) and a ±0.6 % dither of grain everywhere, which also hides banding in the dark gradients.</p>
+<h3 id="what-it-costs">What it costs</h3>
+<pre class="art"><code>  per pixel, per frame          texture reads
+  ─────────────────────────────────────────────
+  base + vignette                    1
+  night glow (always computed)      16
+  watercolor (when on)        49 + 4 + 1
+  film (when on)               2 + 8
+  ─────────────────────────────────────────────
+  worst case (watercolor)           71</code></pre>
+<p>At 1440 × 900 that's about 92 million reads per frame in the heaviest look. GPUs read textures that close together from cache, so it holds frame rate on a laptop. The light and look you pick are saved in <code>localStorage</code> under <code>saitec-fx</code>.</p>
+<h2 id="8-shipping-without-a-build-step">8 · Shipping without a build step</h2>
+<p>The machine this was made on had no Node, npm or Homebrew. Rebuilding Henry's TypeScript wasn't an option, so the <strong>deployed bundle was downloaded and patched as text</strong>:</p>
+<div class="tbl"><table><thead><tr><th>Before</th><th>After</th></tr></thead><tbody><tr><td>iframe <code>src</code> → <code>https://work-with-sai.super.site/</code></td><td><code>os/index.html</code></td></tr><tr><td><code>Heffernan,</code> / <code>Henry Inc.</code></td><td><code>5aitec,</code> / <code>x ShopOS</code></td></tr><tr><td><code>Released: 01/13/2000</code></td><td><code>Released: 01/01/2027</code></td></tr><tr><td><code>HHBIOS (C)2000 Heffernan Henry Inc.,</code></td><td><code>SAIBIOS (C)2027 5aitec x ShopOS,</code></td></tr><tr><td><code>HSP S13 2000-2022 Special UC131S</code></td><td><code>SOS 2026-2027 Agency Built After AI</code></td></tr><tr><td><code>HSP Showcase(tm) XX 113</code></td><td><code>Feed / Sloosh / ShopOS(tm)</code></td></tr><tr><td><code>&#x27;Henry Heffernan Portfolio Showcase&#x27;</code></td><td><code>&#x27;Working with @5aitec&#x27;</code></td></tr><tr><td><code>V1.0</code></td><td><code>V2027</code></td></tr><tr><td><code>Metaverse Plumber</code></td><td><code>CEO @ ShopOS</code></td></tr></tbody></table></div>
+<p>Minified JavaScript has no byte offsets to keep, so string lengths don't matter. The bundle was renamed <code>bundle.2027.js</code> so no cache anywhere serves the old one. The TypeScript in <code>src/</code> got the same edits, so a future <code>npm run build</code> produces the same result.</p>
+<p>Deploying is two copies:</p>
+<pre class="art"><code>  repo                                   GitHub Pages
+  ────                                   ────────────
+  site/      ─────────────────────────▶  /               this showcase + the deep dive
+  static/  ─┐
+            ├──── cp -R  ─────────────▶  /office/        the 3D office itself
+  prebuilt/─┘</code></pre>
+<p><code>.github/workflows/pages.yml</code> runs <code>scripts/build-pages.sh</code> and uploads <code>_site/</code>. Netlify does the same two copies into <code>dist/</code>. Every asset URL in the bundle is relative, so the office runs as happily at <code>/office/</code> as at <code>/</code>.</p>
+<h2 id="9-how-the-stills-and-gifs-were-made">9 · How the stills and GIFs were made</h2>
+<p>The GIFs in this README are real frames from the running office, not screen recordings.</p>
+<ul><li><strong>Chrome for Testing</strong>, driven by Playwright, runs the office headless with WebGL on Metal.</li><li>An init script installs a <strong>virtual clock</strong>: <code>performance.now</code>, <code>Date.now</code> and the timestamp <code>requestAnimationFrame</code> passes in all run through one function, <code>v = v0 + (real − r0) · scale</code>. Setting <code>window.__ts</code> can slow the whole app down, TWEEN camera moves and the fx easing included, so screenshots can keep up.</li><li>Frames are resampled to a fixed 60 ms step and quantized against one shared palette, so colors don't flicker between frames. Frames that differ only by grain are merged into one longer frame, which more than halved the file sizes.</li></ul>
+<p>The showcase page follows the rules of <a href="https://github.com/benjitaylor/skills">Stageshow</a>: one mock UI per scene, real words only where the story is, everything else quiet.</p>
+<h2 id="10-things-that-broke-along-the-way">10 · Things that broke along the way</h2>
+<div class="tbl"><table><thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead><tbody><tr><td>Blocky rectangles echoing across the desk at night</td><td>Every pixel sampled the hole at the same fixed offsets</td><td>Per-pixel jittered golden-angle spiral</td></tr><tr><td>Monitor page stayed light at night</td><td>Theme posted before the iframe finished loading</td><td>Re-post the theme once a second</td></tr><tr><td>Night looked grey, not dark</td><td>Exposure 0.45 with full saturation</td><td>0.27 exposure, 0.62 saturation, blue tint</td></tr><tr><td>In automated tests, clicking the screen zoomed <em>out</em></td><td>A scripted click with no <code>mousemove</code> first, so the scene never saw the hover</td><td>Hover first, like a person does. The wiring was right</td></tr><tr><td>Mute and camera icons missing</td><td>Hashed SVGs not in the downloaded deploy</td><td>Fetched the four SVGs from the live site</td></tr><tr><td>Hero text unreadable on the red header</td><td>Dark text on <code>#e2574c</code></td><td>White</td></tr></tbody></table></div>
+<h2 id="11-repo-map">11 · Repo map</h2>
+<pre class="art"><code>saitec-office/
+├── site/                  the showcase page, deep dive and media  → Pages /
+│   ├── index.html         nine scroll-snap scenes, vanilla HTML/CSS/JS
+│   ├── deep-dive.html     this document, rendered
+│   └── media/             stills, GIFs, og image
+├── static/                served as-is                             → Pages /office/
+│   ├── fx/fx.js           ★ the atmosphere layer (333 lines)
+│   ├── os/index.html      ★ 5aitecOS, the page on the monitor
+│   ├── models/            baked .glb + .jpg lightmaps
+│   ├── textures/          monitor layers, cursors, environment map
+│   └── audio/             keyboard, mouse, hum, radio, startup
+├── prebuilt/              the patched production bundle             → Pages /office/
+├── src/                   TypeScript + React source (same edits)
+├── bundler/               webpack config for a from-source build
+├── scripts/build-pages.sh assembles _site/ exactly like CI
+└── .github/workflows/     pages.yml</code></pre>
+<h2 id="12-credits">12 · Credits</h2>
+<ul><li>The 3D office, its models, audio and the CSS3D monitor technique are from <strong><a href="https://github.com/henryjeff/portfolio-website">Henry Heffernan's portfolio-website</a></strong>, MIT licensed.</li><li>The watercolor look takes its Kuwahara idea from Codrops' <em>Susurrus</em> write-up, and the mood of the lighting from Codrops' <em>Orchestrated</em>.</li><li>The showcase page uses the tokens and rules of the <a href="https://github.com/benjitaylor/skills">Stageshow</a> kit by Benji Taylor, MIT.</li><li>5aitecOS, the atmosphere layer and the 2027 edition: Sai Krishna VK (<a href="https://x.com/5aitec">@5aitec</a>).</li></ul>
+</main></div>
+<p class="foot"><a href="./" style="color:inherit">← Back to the showcase</a></p>
+</body>
+</html>
