@@ -4,6 +4,8 @@
 
 <h1 align="center">Saitec Office</h1>
 
+<p align="center"><b>Hosted version:</b> <a href="https://saitec.github.io/saitec-office/">saitec.github.io/saitec-office</a></p>
+
 <p align="center">
   <b>A 3D office you can walk into.</b> Working with @5aitec, 2027 edition.<br/>
   A baked three.js room, a real web page on a CRT, and a shader layer that paints day, golden hour and night.
