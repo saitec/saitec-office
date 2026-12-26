@@ -59,6 +59,8 @@ python3 -m http.server 8811 --directory _site   # showcase at /, office at /offi
 
 Every push to `main` deploys through `.github/workflows/pages.yml`: `site/` goes to `/`, and `static/` + `prebuilt/` go to `/office/`.
 
+**Guides:** [How to change something](CONTRIBUTING.md) · [notes for agents](AGENTS.md) · [whose work we use](THIRD-PARTY.md)
+
 ---
 
 # Deep dive: how the office gets its light
